@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" sizes="180x180" href="favicons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicons/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicons/favicon-16x16.png">
+  <link rel="manifest" href="favicons/site.webmanifest">
+  <title>ColorPop</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <header>
+    <button id="gridButton" aria-expanded="false">Grid</button>
+    <button id="colorButton" aria-expanded="false">
+      Colors
+      <span class="dots" aria-hidden="true">
+        <i></i>
+        <i></i>
+        <i></i>
+      </span>
+    </button>
+  </header>
+
+  <div id="gridMenu" class="menu" hidden></div>
+
+  <div id="colorMenu" class="menu" hidden>
+    <button data-channel="0" aria-pressed="true">Red</button>
+    <button data-channel="1" aria-pressed="false">Green</button>
+    <button data-channel="2" aria-pressed="false">Blue</button>
+  </div>
+
+  <div id="ratioMenu" class="menu" hidden></div>
+  <div id="cameraMenu" class="menu" hidden></div>
+
+  <main id="stage">
+    <div id="frame">
+      <canvas id="view"></canvas>
+      <svg id="grid" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <path id="gridPath" />
+      </svg>
+    </div>
+  </main>
+
+  <p id="message">Starting camera…</p>
+
+  <footer>
+    <button id="ratioButton" aria-expanded="false">4:3</button>
+    <button id="shutter" aria-label="Take photo"></button>
+    <button id="cameraButton" aria-expanded="false">Camera</button>
+  </footer>
+
+  <div id="saved" hidden>
+    <img id="savedImage" alt="Your photo">
+    <div class="pc-only">Right click the above photo, then choose Save As.</div>
+    <div class="phone-only">Touch and hold the above photo, then choose Save to Photos.</div>
+    <button id="closeSaved">Back to camera</button>
+  </div>
+
+  <video id="video" playsinline muted autoplay hidden></video>
+
+  <script src="script.js"></script>
+</body>
+
+</html>
