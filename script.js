@@ -268,7 +268,7 @@ async function startCamera() {
   } catch (error) {
     if (current !== request) return;
     $('message').textContent =
-      'Camera unavailable. Open this page over https and allow camera access.';
+      'Camera unavailable. Open over HTTPS or reset permissions.';
   }
 }
 
