@@ -6,7 +6,7 @@ const SETTINGS = {
 
   // Hue ranges to keep, in degrees: [start, end]
   red:   [-28, 68],     // red, orange, yellow
-  green: [72, 168],
+  green: [50, 200],
   blue:  [174, 318],    // sky blue, blue, purple
   hueSoftness: 10,           // degrees of fade at each edge
 
@@ -54,6 +54,10 @@ const video = $('video');
 const canvas = $('view');
 const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true });
 const keep = [1, 0, 0];
+let zoom = 1;
+let videoMode = false;
+let recorder = null;
+let savedFile = null;
 
 const vertexSource = `
   attribute vec2 position;
@@ -210,7 +214,7 @@ function draw() {
   // Crop the center of the camera frame to the chosen shape
   const full = video.videoWidth / video.videoHeight;
   const wanted = RATIOS[ratio] || full;
-  const crop = [Math.min(1, wanted / full), Math.min(1, full / wanted)];
+  const crop = [Math.min(1, wanted / full) / zoom, Math.min(1, full / wanted) / zoom];
   const width = Math.round(video.videoWidth * crop[0]);
   const height = Math.round(video.videoHeight * crop[1]);
   if (canvas.width !== width || canvas.height !== height) {
@@ -233,9 +237,10 @@ function loop() {
 async function startCamera() {
   const current = ++request;
   if (video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
+  // Video records at a smaller size so it stays smooth
   const size = {
-    width: { ideal: SETTINGS.cameraWidth },
-    height: { ideal: SETTINGS.cameraHeight }
+    width: { ideal: videoMode ? 1920 : SETTINGS.cameraWidth },
+    height: { ideal: videoMode ? 1440 : SETTINGS.cameraHeight }
   };
   const open = source => navigator.mediaDevices.getUserMedia({
     audio: false,
@@ -288,29 +293,96 @@ async function listCameras() {
     }));
 }
 
+function toast(text, time) {
+  clearTimeout(toast.timer);
+  $('toast').textContent = text;
+  $('toast').hidden = !text;
+  if (time) toast.timer = setTimeout(() => toast(''), time);
+}
+
+function showSaved() {
+  const isVideo = savedFile.type.startsWith('video');
+  const url = URL.createObjectURL(savedFile);
+  $('savedImage').hidden = isVideo;
+  $('savedVideo').hidden = !isVideo;
+  $(isVideo ? 'savedVideo' : 'savedImage').src = url;
+  $('saved').hidden = false;
+}
+
+function save(file) {
+  savedFile = file;
+  if (!(navigator.canShare && navigator.canShare({ files: [file] }))) {
+    showSaved();
+    return;
+  }
+  const action = file.type.startsWith('video') ? 'Save Video' : 'Save Image';
+  toast('Tap ' + action + ' to add it to Photos');
+  navigator.share({ files: [file] })
+    .then(() => toast(''))
+    .catch(error => {
+      toast('');
+      if (error.name !== 'AbortError') showSaved();
+    });
+}
+
 function takePhoto() {
   if (video.readyState < 2) return;
   draw();
   // Built synchronously so iOS still allows the share sheet to open
   const data = canvas.toDataURL('image/jpeg', 0.95);
   const bytes = Uint8Array.from(atob(data.split(',')[1]), c => c.charCodeAt(0));
-  const file = new File([bytes], 'color-pop-' + Date.now() + '.jpg',
-                        { type: 'image/jpeg' });
-  const fallback = () => {
-    $('savedImage').src = data;
-    $('saved').hidden = false;
-  };
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    navigator.share({ files: [file] }).catch(error => {
-      if (error.name !== 'AbortError') fallback();
-    });
-  } else {
-    fallback();
+  save(new File([bytes], 'color-pop-' + Date.now() + '.jpg', { type: 'image/jpeg' }));
+}
+
+async function toggleRecording() {
+  if (recorder) {
+    if (recorder.state === 'recording') recorder.stop();
+    return;
   }
+  if (video.readyState < 2) return;
+  if (!window.MediaRecorder || !canvas.captureStream) {
+    toast('This browser cannot record video', 3000);
+    return;
+  }
+  recorder = {};  // blocks a second tap while the microphone opens
+  let audio = [];
+  try {
+    const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audio = mic.getAudioTracks();
+  } catch (error) {
+    toast('Recording without sound', 2000);
+  }
+  const stream = new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...audio]);
+  const type = MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4' : 'video/webm';
+  const chunks = [];
+  recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 10000000 });
+  recorder.ondataavailable = event => chunks.push(event.data);
+  recorder.onstop = () => {
+    stream.getTracks().forEach(t => t.stop());
+    recorder = null;
+    document.body.classList.remove('recording');
+    const extension = type.split('/')[1];
+    save(new File(chunks, 'color-pop-' + Date.now() + '.' + extension, { type }));
+  };
+  recorder.start();
+  document.body.classList.add('recording');
+  showMenu();
+}
+
+function setZoom(value) {
+  zoom = Math.min(5, Math.max(1, value));
+  $('zoom').value = zoom;
+  $('zoomLabel').textContent = zoom.toFixed(1) + '×';
+}
+
+function setBlur(on) {
+  document.body.classList.toggle('no-blur', !on);
+  $('blurButton').setAttribute('aria-pressed', on);
+  try { localStorage.setItem('colorPopBlur', on ? 'on' : 'off'); } catch (e) {}
 }
 
 function showMenu(id) {
-  ['grid', 'color', 'ratio', 'camera'].forEach(name => {
+  ['settings', 'color', 'camera'].forEach(name => {
     const open = name === id && $(name + 'Menu').hidden;
     $(name + 'Menu').hidden = !open;
     $(name + 'Button').setAttribute('aria-expanded', open);
@@ -328,7 +400,7 @@ function chooseGrid(name) {
 Object.keys(GRIDS).forEach(name => {
   const button = document.createElement('button');
   button.textContent = name;
-  button.onclick = () => { chooseGrid(name); showMenu(); };
+  button.onclick = () => chooseGrid(name);
   $('gridMenu').append(button);
 });
 
@@ -338,7 +410,6 @@ chooseGrid(savedGrid in GRIDS ? savedGrid : 'Thirds');
 
 function chooseRatio(name) {
   ratio = name;
-  $('ratioButton').textContent = name;
   [...$('ratioMenu').children].forEach(button => {
     button.setAttribute('aria-pressed', button.textContent === name);
   });
@@ -348,7 +419,7 @@ function chooseRatio(name) {
 Object.keys(RATIOS).forEach(name => {
   const button = document.createElement('button');
   button.textContent = name;
-  button.onclick = () => { chooseRatio(name); showMenu(); };
+  button.onclick = () => chooseRatio(name);
   $('ratioMenu').append(button);
 });
 
@@ -367,20 +438,59 @@ document.querySelectorAll('[data-channel]').forEach(button => {
   };
 });
 
-$('gridButton').onclick = () => showMenu('grid');
+$('settingsButton').onclick = () => showMenu('settings');
 $('colorButton').onclick = () => showMenu('color');
-$('ratioButton').onclick = () => showMenu('ratio');
 $('cameraButton').onclick = () => showMenu('camera');
 $('stage').onclick = () => showMenu();
-$('shutter').onclick = takePhoto;
-$('closeSaved').onclick = () => { $('saved').hidden = true; };
+$('shutter').onclick = () => videoMode ? toggleRecording() : takePhoto();
+$('shareSaved').onclick = () => save(savedFile);
+$('blurButton').onclick = () => setBlur(document.body.classList.contains('no-blur'));
+try { setBlur(localStorage.getItem('colorPopBlur') !== 'off'); } catch (e) {}
+
+$('modeButton').onclick = () => {
+  videoMode = !videoMode;
+  document.body.classList.toggle('video', videoMode);
+  $('modeButton').setAttribute('aria-label', videoMode ? 'Switch to photo' : 'Switch to video');
+  $('modeButton').querySelector('path').setAttribute('d', videoMode
+    ? 'M4 8h3l2-2h6l2 2h3v11H4zM12 16a3 3 0 100-6 3 3 0 000 6'
+    : 'M3 7h12v10H3zM15 11l6-3v8l-6-3');
+  toast(videoMode ? 'Video' : 'Photo', 1200);
+  showMenu();
+  startCamera();
+};
+
+// Zoom: slider, pinch or trackpad scroll
+$('zoom').oninput = () => setZoom(Number($('zoom').value));
+let pinch = 0;
+const spread = touches => Math.hypot(
+  touches[0].clientX - touches[1].clientX,
+  touches[0].clientY - touches[1].clientY);
+$('stage').addEventListener('touchmove', event => {
+  if (event.touches.length !== 2) return;
+  const distance = spread(event.touches);
+  if (pinch) setZoom(zoom * distance / pinch);
+  pinch = distance;
+});
+$('stage').addEventListener('touchend', () => { pinch = 0; });
+$('stage').addEventListener('wheel', event => {
+  event.preventDefault();
+  setZoom(zoom - event.deltaY * 0.01);
+}, { passive: false });
+$('closeSaved').onclick = () => {
+  $('savedVideo').pause();
+  $('saved').hidden = true;
+};
 video.onresize = fit;
 window.addEventListener('resize', fit);
 if (navigator.mediaDevices) {
   navigator.mediaDevices.addEventListener('devicechange', listCameras);
 }
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) startCamera();
+  if (document.hidden) {
+    if (recorder && recorder.state === 'recording') recorder.stop();
+  } else if (!recorder) {
+    startCamera();
+  }
 });
 
 startCamera();

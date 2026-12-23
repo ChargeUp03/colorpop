@@ -114,7 +114,7 @@ footer {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
 }
-#ratioButton {
+#modeButton {
   justify-self: start;
 }
 #cameraButton {
@@ -166,7 +166,7 @@ header {
 
 /* Glass: blur what is behind, with a bright top edge */
 header button,
-#ratioButton,
+#modeButton,
 #cameraButton,
 .menu,
 #shutter,
@@ -260,11 +260,150 @@ button:active {
   display: none;
 }
 
-@media (max-width: 767px) {
+@media (pointer: coarse) {
   .phone-only {
     display: block;
   }
   .pc-only {
     display: none;
+  }
+}
+
+.round {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.icon {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#settingsMenu {
+  left: 16px;
+  width: min(280px, calc(100vw - 48px));
+  max-height: 60%;
+  overflow-y: auto;
+}
+#settingsMenu h2,
+#settingsMenu p {
+  margin: 4px 8px;
+  font-size: 13px;
+}
+#settingsMenu button {
+  flex-shrink: 0;
+}
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#zoomBar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 120px);
+  translate: -50% 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  text-shadow: 0 1px 3px #000;
+}
+#zoom {
+  width: 180px;
+  accent-color: #fff;
+}
+#toast {
+  position: fixed;
+  z-index: 4;
+  top: calc(env(safe-area-inset-top) + 16px);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100vw - 48px);
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 22px;
+  background: rgba(30, 30, 30, 0.92);
+  text-align: center;
+}
+#toast[hidden],
+#saved video[hidden],
+#saved img[hidden] {
+  display: none;
+}
+#saved video {
+  max-width: 100%;
+  max-height: 65%;
+}
+#stage {
+  touch-action: none;
+}
+body.video #shutter::before {
+  background: #ff3b30;
+}
+body.recording #shutter::before {
+  inset: 24px;
+  border-radius: 8px;
+}
+body.recording header,
+body.recording .menu,
+body.recording #modeButton,
+body.recording #cameraButton {
+  visibility: hidden;
+}
+body.no-blur :is(header button, #modeButton, #cameraButton, .menu, #shutter, #closeSaved) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body.no-blur .menu {
+  background-color: #222;
+}
+
+@media (orientation: landscape) {
+  header, footer {
+    top: 0;
+    bottom: 0;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 16px;
+  }
+  header {
+    right: auto;
+    left: env(safe-area-inset-left);
+  }
+  footer {
+    left: auto;
+    right: env(safe-area-inset-right);
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: center;
+    gap: 32px;
+  }
+  #stage {
+    inset: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  #settingsMenu, #colorMenu {
+    top: 16px;
+    bottom: auto;
+    left: calc(env(safe-area-inset-left) + 80px);
+    right: auto;
+    max-height: calc(100% - 64px);
+  }
+  #colorMenu {
+    top: auto;
+    bottom: 16px;
+  }
+  #cameraMenu {
+    right: calc(env(safe-area-inset-right) + 112px);
+    bottom: 16px;
+  }
+  #zoomBar {
+    bottom: 16px;
   }
 }
