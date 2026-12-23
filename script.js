@@ -6,7 +6,7 @@ const SETTINGS = {
 
   // Hue ranges to keep, in degrees: [start, end]
   red:   [-28, 68],     // red, orange, yellow
-  green: [50, 200],
+  green: [58, 200],
   blue:  [174, 318],    // sky blue, blue, purple
   hueSoftness: 10,           // degrees of fade at each edge
 
